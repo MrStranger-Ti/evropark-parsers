@@ -8,9 +8,9 @@ __all__ = [
 
 from typing import Any, TypeVar
 
-from instrument.src.abstract.manager.context import Context
-from instrument.src.abstract.manager.formatting import Formatter
-from instrument.src.abstract.manager.handling import Handler, FormatHandler
+from src.abstract.manager.context import Context
+from src.abstract.manager.formatting import Formatter
+from src.abstract.manager.handling import Handler, FormatHandler
 
 T = TypeVar("T", bound=Handler)
 
@@ -30,20 +30,4 @@ class DataManager:
             data = handler.execute(data=data)
 
     def manage(self, data: Any) -> None:
-        # prepared_data = self.manage_before(data=data)
         self._run_handlers(data)
-
-
-#         self.manage_after(data=prepared_data)
-
-# def manage_before(self, data: Any) -> Any:
-#     """
-#     Preparing data before handling.
-#     """
-#     return data
-#
-# def manage_after(self, data: Any) -> None:
-#     """
-#     Finish managing data after handling.
-#     """
-#     return None

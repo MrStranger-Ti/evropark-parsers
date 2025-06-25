@@ -1,5 +1,6 @@
 import io
 import logging
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -11,32 +12,24 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from tqdm import tqdm
 
-from instrument.src import config
-from instrument.src.abstract.manager import FormatHandler, Handler
-from instrument.src.objects import formatters
-from instrument.src.objects.tqdm import (
+from src import config
+from src.abstract.manager import FormatHandler, Handler
+from src.objects import formatters
+from src.objects.tqdm_config import (
     SAVING_EXCEL_CONFIG,
     ProductsIterator,
     CREATING_EXCEL_CONFIG,
+    PREPARING_FORMATTING_PRODUCTS_CONFIG,
+    SORTING_PRODUCTS_CONFIG,
+    FORMATTING_PRODUCTS_CONFIG,
 )
-from instrument.src.utils.formatting import clear_html_entity
+from src.utils.formatting import clear_html_entity
+from src.utils.system import save_json, get_json
 
 log = logging.getLogger(__name__)
 
 
-class InstrumentXMLParserHandler(FormatHandler):
-    format_after_handle = True
-    format_many = True
-    formatters_classes = [
-        formatters.ConstantFieldsFormatter,
-        formatters.SKUFormatter,
-        formatters.CategoryFormatter,
-        formatters.ImagesFormatter,
-        formatters.NecessaryFieldsFormatter,
-        formatters.SizeFormatter,
-        formatters.CharacteristicsFormatter,
-    ]
-
+class InstrumentXMLParserHandler(Handler):
     def handle(self, data: bytes) -> list[dict[str, Any]]:
         products_data = []
         categories = []
@@ -54,13 +47,35 @@ class InstrumentXMLParserHandler(FormatHandler):
             elif element.tag == "offer":
                 products_data.append(element)
 
-        self.context["categories"] = categories
+        self.context["categories"] = {
+            element.get("id"): {
+                "id": element.get("id"),
+                "name": element.text,
+                "parent_id": element.get("parentId"),
+            }
+            for element in categories
+        }
         return products_data
 
-    def format(self, data: dict[str, list[list[Element]] | list[Element]]) -> Any:
-        # формирование основной структуры данных
+
+class InstrumentXMLFormatHandler(FormatHandler):
+    format_many = True
+    formatters_classes = [
+        formatters.ConstantFieldsFormatter,
+        formatters.SKUFormatter,
+        formatters.CategoryFormatter,
+        formatters.ImagesFormatter,
+        formatters.NecessaryFieldsFormatter,
+        formatters.SizeFormatter,
+        formatters.CharacteristicsFormatter,
+    ]
+
+    def format(
+        self,
+        data: dict[str, list[list[Element]] | list[Element]],
+    ) -> list[dict[str, Any]]:
         formatted_data = []
-        for element in data:
+        for element in tqdm(data, **PREPARING_FORMATTING_PRODUCTS_CONFIG):
             formatted_product_data = {}
             for product_element in element:
                 # формирование обычных полей
@@ -84,20 +99,55 @@ class InstrumentXMLParserHandler(FormatHandler):
 
             formatted_data.append(formatted_product_data)
 
-        return super().format(formatted_data)
+        formatting_iter = tqdm(formatted_data, **FORMATTING_PRODUCTS_CONFIG)
+        return super().format(formatting_iter)
 
 
-class ExcelColumn:
-    def __init__(self, data: Any, num: int) -> None:
-        self.data = data
-        self.num = num
+class SortProductsHandler(Handler):
+    products_ids_path = config.PREV_DATA_PATH / "products_ids.json"
+
+    def save_products(self, products: list[dict[str, Any]]) -> None:
+        products_ids = [item.get("sku") for item in products if item.get("sku")]
+        save_json(path=self.products_ids_path, data=products_ids)
+
+    def get_saved_ids(self) -> set[int]:
+        saving_products_ids = get_json(self.products_ids_path)
+        return set(saving_products_ids) if saving_products_ids else {}
+
+    def sort_products_by_oldest(
+        self,
+        products: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        products_with_sku_mapping = {
+            product.get("sku"): product for product in products
+        }
+        saved_products_ids = self.get_saved_ids()
+
+        old_products = [
+            products_with_sku_mapping.pop(old_product_id)
+            for old_product_id in saved_products_ids
+            if old_product_id in products_with_sku_mapping
+        ]
+
+        new_products = [
+            product for product_id, product in products_with_sku_mapping.items()
+        ]
+        return old_products + new_products
+
+    def handle(self, data: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        with tqdm(**SORTING_PRODUCTS_CONFIG):
+            sorted_products = self.sort_products_by_oldest(products=data)
+            self.save_products(products=sorted_products)
+            time.sleep(1)
+
+        return sorted_products
 
 
 class ExcelHandler(Handler):
     COLS = {
         "sku": 2,
         "name": 4,
-        "brand": 6,
+        "vendor": 6,
         "vendor_code": 7,
         "description": 8,
         "url": 10,
@@ -105,6 +155,7 @@ class ExcelHandler(Handler):
         "nds": 16,
         "category": 17,
         "images": 19,
+        "barcode": 20,
         "guarantee": 21,
         "country": 22,
         "characteristics": 23,
@@ -150,26 +201,26 @@ class ExcelHandler(Handler):
             sheet = self._workbook[self.sheet_name]
         except KeyError as exc:
             log.error(
-                f"{str(exc)}. Sheet name {config.SHEET_NAME} not found. Set correct in config.ini."
+                (
+                    f"{str(exc)}. Название листа {config.SHEET_NAME!r} не найдено. "
+                    f"Установите корректное значение для параметра SHEET_NAME в config.ini."
+                )
             )
             raise exc
 
         return sheet
 
     def save_workbook(self) -> None:
-        log.info("Saving file")
         try:
             self._workbook.save(config.RESULT_FILE_DIR)
         except PermissionError as exc:
-            log.error(f"{str(exc)}. Close result excel file and try again.")
+            log.error(f"{str(exc)}. Закройте итоговый файл и попробуйте заново.")
             raise exc
 
-        log.info("Excel file has been saved")
-
-    def get_cols(self, items: list[dict[str, str]]) -> list[list[ExcelColumn]]:
+    def get_cols(self, items: list[dict[str, str]]) -> list[list[dict[str, Any]]]:
         return [
             [
-                ExcelColumn(data=value, num=self.COLS[name])
+                {"data": value, "num": self.COLS[name]}
                 for name, value in item.items()
                 if name in self.COLS
             ]
@@ -177,14 +228,19 @@ class ExcelHandler(Handler):
         ]
 
     def handle(self, data: list[dict[str, Any]]) -> None:
-        log.info("Starting to prepare excel file")
+        log.info("Подготовка Excel файла")
         rows = self.get_cols(items=data)
 
         with self.process():
             for row_num, row in enumerate(
-                tqdm(rows, **CREATING_EXCEL_CONFIG), start=config.START_ROW
+                tqdm(rows, **CREATING_EXCEL_CONFIG),
+                start=config.START_ROW,
             ):
                 for col in row:
-                    self._sheet.cell(row=row_num, column=col.num, value=col.data)
+                    self._sheet.cell(
+                        row=row_num,
+                        column=col.get("num"),
+                        value=col.get("data"),
+                    )
 
-        log.info("Excel file has been created")
+        log.info("Excel файл создан")

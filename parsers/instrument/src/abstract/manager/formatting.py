@@ -1,7 +1,7 @@
 import abc
 from typing import Any
 
-from instrument.src.abstract.manager import Context
+from src.abstract.manager import Context
 
 
 class Formatter(abc.ABC):

@@ -1,42 +1,51 @@
 from lxml.etree import iterparse as ip, Element
 from tqdm import tqdm
 
-GETTING_PRODUCTS_CONFIG = dict(
+
+GETTING_PRODUCT_CONFIG = dict(
+    bar_format="{desc}",
+    desc="Получение xml файла...",
+    leave=False,
+)
+
+
+PRODUCTS_PARSING_CONFIG = dict(
     bar_format="{postfix[0]}: {postfix[value]}",
-    postfix={0: "Products received", "value": 0},
+    postfix={0: "Продуктов получено", "value": 0},
+    leave=False,
+)
+
+PREPARING_FORMATTING_PRODUCTS_CONFIG = dict(
+    bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt}",
+    ncols=100,
+    desc="Подготовка данных для форматирования",
     leave=False,
 )
 
 FORMATTING_PRODUCTS_CONFIG = dict(
     bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt}",
     ncols=100,
-    desc="Formatting products",
+    desc="Форматирование продуктов",
+    leave=False,
+)
+
+SORTING_PRODUCTS_CONFIG = dict(
+    bar_format="{desc}",
+    desc="Сортировка продуктов...",
     leave=False,
 )
 
 CREATING_EXCEL_CONFIG = dict(
     bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt}",
     ncols=100,
-    desc="Inserting products into the excel file",
+    desc="Вставка продуктов в Excel файл",
     leave=False,
 )
 
 SAVING_EXCEL_CONFIG = dict(
     bar_format="{desc}",
-    desc="Saving excel file...",
+    desc="Сохранение Excel файла...",
     leave=False,
-)
-
-PRODUCTS_PARSING_CONFIG = dict(
-    bar_format="{postfix[0]}: {postfix[value]}",
-    postfix={0: "Products parsed", "value": 0},
-    leave=False,
-)
-
-CREATING_EXCEL_CONFIG = dict(
-    bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt}",
-    ncols=100,
-    desc="Inserting products into the excel file",
 )
 
 
@@ -50,7 +59,7 @@ class ProductsIterator:
 
     def __next__(self) -> tuple[str, Element]:
         event, element = next(self.iterparse)
-        if event == "end" and element.tag == "item":
+        if event == "end" and element.tag == "offer":
             self.t.postfix["value"] += 1
             self.t.update()
 

@@ -1,8 +1,8 @@
 from typing import Any
 from xml.etree.ElementTree import Element
 
-from instrument.src.abstract.manager import Formatter
-from instrument.src.utils.formatting import clear_html_entity
+from src.abstract.manager import Formatter
+from src.utils.formatting import clear_html_entity
 
 
 class ConstantFieldsFormatter(Formatter):
@@ -23,26 +23,29 @@ class SKUFormatter(Formatter):
 
 class CategoryFormatter(Formatter):
     formatting_field = "categoryId"
-    PARENT_FIELD = "parentId"
+    CATEGORY_PARENT_FIELD = "parent_id"
+    CATEGORY_NAME_FIELD = "name"
     FORMATTED_FIELD_NAME = "category"
 
-    def is_root_category(self, category: Any) -> bool:
-        if isinstance(category, dict) and category.get("parentId") is None:
+    def is_root_category(self, category: dict[str, str]) -> bool:
+        if category and category.get(self.CATEGORY_PARENT_FIELD) is None:
             return True
         return False
 
-    def get_root_category(self, category_id: str) -> dict[str, Any]:
+    def get_root_category_name(self, target_id: str) -> dict[str, Any]:
         categories = self.context["categories"]
-        root_category = None
-        while self.is_root_category(root_category) is None:
-            for category in categories:
-                if category.get(self.PARENT_FIELD) == category_id:
-                    root_category = category
+        root_category = {}
+        while not self.is_root_category(root_category):
+            root_category = categories.get(target_id)
+            if root_category:
+                target_id = root_category.get(self.CATEGORY_PARENT_FIELD)
+            else:
+                break
 
-        return root_category
+        return root_category.get(self.CATEGORY_NAME_FIELD)
 
     def format(self, value: str) -> dict[str, Any]:
-        return {self.FORMATTED_FIELD_NAME: self.get_root_category(category_id=value)}
+        return {self.FORMATTED_FIELD_NAME: self.get_root_category_name(target_id=value)}
 
 
 class ImagesFormatter(Formatter):
@@ -60,7 +63,7 @@ class ImagesFormatter(Formatter):
 class NecessaryFieldsFormatter(Formatter):
     formatting_field = "params"
     FIELDS_MAPPING = {
-        "brand": "Бренд",
+        "vendor": "Бренд",
         "length": "Длина в упаковке",
         "width": "Ширина в упаковке",
         "height": "Высота в упаковке",
@@ -102,7 +105,7 @@ class SizeFormatter(Formatter):
                 size_field,
                 size_field_mapping,
             ) in self.FIELDS_MAPPINGS.items():
-                if size_field_mapping in param_name and element.get("unit") != "мм":
+                if size_field_mapping in param_name and element.get("unit") == "мм":
                     size_data[size_field] = self.convert_size_to_centimeters(
                         element.text
                     )
@@ -112,7 +115,7 @@ class SizeFormatter(Formatter):
 
     def convert_size_to_centimeters(self, value: str) -> str:
         if value.isdigit():
-            return str(int(value) * 10)
+            return str(int(value) / 10)
         return value
 
 
@@ -124,13 +127,16 @@ class CharacteristicsFormatter(Formatter):
         "Id товара со старого сайта",
         "Сертификат соответствия",
         "Тип скидки",
+        "Розничная цена",
     ]
+    NAME_ATTR_FIELD = "name"
 
     def format(self, value: list[Element]) -> dict[str, list[str]]:
         return {
             self.FORMATTED_CHARACTERISTICS_FIELD: ";".join(
-                f"{element.get('name')}|{element.text}"
+                f"{element.get(self.NAME_ATTR_FIELD)}|{element.text}"
                 for element in value
-                if element.text not in self.EXCLUDE_CHARACTERISTICS_FIELDS
+                if element.get(self.NAME_ATTR_FIELD)
+                not in self.EXCLUDE_CHARACTERISTICS_FIELDS
             )
         }

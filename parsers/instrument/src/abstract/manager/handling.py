@@ -1,22 +1,17 @@
 import abc
+import logging
 from copy import deepcopy
-from typing import Any, TypeVar
+from typing import Any, TypeVar, Iterable
 
-from instrument.src.abstract.manager import Context
-from instrument.src.abstract.manager.formatting import Formatter
+from src.abstract.manager import Context
+from src.abstract.manager.formatting import Formatter
 
 T = TypeVar("T", bound=Formatter)
 
 
 class Handler(abc.ABC):
-    __handler_name__ = None
-
     def __init__(self, *args, context: Context | None = None, **kwargs) -> None:
         self.context: Context | None = context
-        self.name = (
-            self.__handler_name__
-            or self.__class__.__name__.replace("Handler", "").lower()
-        )
 
     def execute(self, data: Any) -> Any:
         return self.handle(data=data)
@@ -27,7 +22,6 @@ class Handler(abc.ABC):
 
 
 class FormatHandler(Handler):
-    format_after_handle: bool = False
     format_many: bool = False
     formatters_classes: list[T] | None = None
 
@@ -46,7 +40,7 @@ class FormatHandler(Handler):
 
         return formatted_data
 
-    def format(self, data: Any) -> Any:
+    def format(self, data: Iterable[Any] | Any) -> Any:
         """
         Formating data.
 
@@ -57,14 +51,6 @@ class FormatHandler(Handler):
         formatted_data = [self.process_formatters(item) for item in prepared_data]
         return formatted_data if self.format_many else formatted_data[0]
 
-    def execute(self, data: Any) -> Any:
-        if self.format_after_handle:
-            handler_data = self.handle(data=data)
-            return self.format(handler_data)
-
-        formatted_data = self.format(data)
-        return self.handle(data=formatted_data)
-
-    @abc.abstractmethod
     def handle(self, data: Any) -> Any:
-        pass
+        formatted_data = self.format(data)
+        return formatted_data

@@ -29,6 +29,7 @@ logging.basicConfig(
             mode="a",
             backupCount=5,
             maxBytes=1000000,
+            encoding="utf-8",
         )
     ],
     datefmt="%d.%m.%Y-%H:%M:%S",
@@ -42,8 +43,8 @@ log = logging.getLogger(__name__)
 
 XML_URL = _config.get("required", "XML_URL")
 if not XML_URL:
-    log.error("No XML_URL. Set XML_URL option in config.ini")
-    raise ValueError("XML_URL option is required")
+    log.error("Параметр XML_URL не указан. Установите параметр XML_URL в config.ini")
+    raise ValueError("Параметр XML_URL является обязательным")
 
 TIMEOUT = _config.get("optional", "TIMEOUT")
 if TIMEOUT.isdigit():
@@ -52,12 +53,18 @@ else:
     TIMEOUT = 10
 
 
+# Formatting
+
+PREV_DATA_PATH = BASE_DIR / "prev_data"
+os.makedirs(PREV_DATA_PATH, exist_ok=True)
+
+
 # Excel
 
 TEMPLATE_PATH = BASE_DIR / "templates/template.xlsx"
 
 if not os.path.exists(TEMPLATE_PATH):
-    msg = f"Path {TEMPLATE_PATH} does not exists."
+    msg = f"Пути {TEMPLATE_PATH!r} не существует."
     log.error(msg)
     raise FileNotFoundError(msg)
 

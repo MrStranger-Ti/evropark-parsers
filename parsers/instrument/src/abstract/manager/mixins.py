@@ -1,6 +1,6 @@
 from typing import Any
 
-from instrument.src.abstract.manager.context import Context
+from src.abstract.manager.context import Context
 
 
 class ContextMixin:

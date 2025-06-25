@@ -1,11 +1,12 @@
-import requests
-from fake_useragent import UserAgent
+from tqdm import tqdm
 
-from instrument.src import config
-
-ua = UserAgent()
+from src import config
+from src.abstract.http_client.client import HttpClient
+from src.objects.tqdm_config import GETTING_PRODUCT_CONFIG
 
 
 def get_xml(url: str = config.XML_URL) -> bytes:
-    response = requests.get(url=url, headers={"User-Agent": ua.random})
-    return response.content
+    with tqdm(**GETTING_PRODUCT_CONFIG):
+        client = HttpClient()
+        response = client.get_response(url=url)
+        return response.content

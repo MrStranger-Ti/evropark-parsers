@@ -1,18 +1,24 @@
 import logging
-from typing import Any
 
 import requests
+from fake_useragent import UserAgent
 from requests import Response
 
-from instrument.src import config
+from src import config
 
 log = logging.getLogger(__name__)
 
 
 class HttpClient:
+    ua = UserAgent()
+
     def get_response(self, url: str, **kwargs) -> Response:
+        headers = {
+            "User-Agent": self.ua.random,
+        }
+        headers.update(kwargs.get("headers", {}))
         try:
-            response = requests.get(url, **kwargs)
+            response = requests.get(url, headers=headers, **kwargs)
             if response.status_code != 200:
                 raise requests.exceptions.HTTPError(
                     f"Status code is not 200 ({response.status_code})"
@@ -29,14 +35,3 @@ class HttpClient:
             raise exc.__class__(msg)
 
         return response
-
-    def get_data(self, url: str, **kwargs) -> Any:
-        response = self.get_response(url, **kwargs)
-        content_type = response.headers.get("Content-Type")
-
-        if "application/json" in content_type:
-            data = response.json()
-        else:
-            data = response.content
-
-        return data
