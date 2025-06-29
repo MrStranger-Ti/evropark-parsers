@@ -31,7 +31,7 @@ FORMATTING_PRODUCTS_CONFIG = dict(
 
 SORTING_PRODUCTS_CONFIG = dict(
     bar_format="{desc}",
-    desc="Сортировка продуктов...",
+    desc="Фильтрация новых продуктов...",
     leave=False,
 )
 

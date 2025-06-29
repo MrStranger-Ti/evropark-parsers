@@ -62,6 +62,7 @@ class InstrumentXMLFormatHandler(FormatHandler):
     format_many = True
     formatters_classes = [
         formatters.ConstantFieldsFormatter,
+        formatters.DefaultFieldsFormatter,
         formatters.SKUFormatter,
         formatters.CategoryFormatter,
         formatters.ImagesFormatter,
@@ -103,40 +104,36 @@ class InstrumentXMLFormatHandler(FormatHandler):
         return super().format(formatting_iter)
 
 
-class SortProductsHandler(Handler):
+class FilterProductsHandler(Handler):
     products_ids_path = config.PREV_DATA_PATH / "products_ids.json"
 
     def save_products(self, products: list[dict[str, Any]]) -> None:
-        products_ids = [item.get("sku") for item in products if item.get("sku")]
-        save_json(path=self.products_ids_path, data=products_ids)
+        save_json(path=self.products_ids_path, data=products)
 
-    def get_saved_ids(self) -> set[int]:
-        saving_products_ids = get_json(self.products_ids_path)
-        return set(saving_products_ids) if saving_products_ids else {}
+    def get_saved_products(self) -> list[dict[str, Any]]:
+        saving_products = get_json(self.products_ids_path)
+        return saving_products if saving_products else []
 
-    def sort_products_by_oldest(
+    def filter_products(
         self,
         products: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        products_with_sku_mapping = {
+        old_products_with_sku_mapping = {
+            product.get("sku"): product for product in self.get_saved_products()
+        }
+        new_products_with_sku_mapping = {
             product.get("sku"): product for product in products
         }
-        saved_products_ids = self.get_saved_ids()
 
-        old_products = [
-            products_with_sku_mapping.pop(old_product_id)
-            for old_product_id in saved_products_ids
-            if old_product_id in products_with_sku_mapping
-        ]
+        filtered_products_with_sku_mapping = (
+            old_products_with_sku_mapping | new_products_with_sku_mapping
+        )
 
-        new_products = [
-            product for product_id, product in products_with_sku_mapping.items()
-        ]
-        return old_products + new_products
+        return [product for product in filtered_products_with_sku_mapping.values()]
 
     def handle(self, data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         with tqdm(**SORTING_PRODUCTS_CONFIG):
-            sorted_products = self.sort_products_by_oldest(products=data)
+            sorted_products = self.filter_products(products=data)
             self.save_products(products=sorted_products)
             time.sleep(1)
 

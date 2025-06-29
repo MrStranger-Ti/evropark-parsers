@@ -6,7 +6,7 @@ from src.utils.formatting import clear_html_entity
 
 
 class ConstantFieldsFormatter(Formatter):
-    def format(self, value: Any) -> dict[str, Any]:
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
         return {
             "available": "под заказ",
             "unit": "шт",
@@ -14,15 +14,28 @@ class ConstantFieldsFormatter(Formatter):
         }
 
 
-class SKUFormatter(Formatter):
-    formatting_field = "sku"
+class DefaultFieldsFormatter(Formatter):
+    formatting_fields = [
+        "vendor_code",
+        "description",
+        "url",
+        "price",
+    ]
 
-    def format(self, value: str) -> dict[str, Any]:
-        return {self.formatting_field: value + "I"}
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
+        return value
+
+
+class SKUFormatter(Formatter):
+    formatting_fields = ["sku"]
+    FORMATTED_FIELD_NAME = "sku"
+
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
+        return {self.FORMATTED_FIELD_NAME: value + "I"}
 
 
 class CategoryFormatter(Formatter):
-    formatting_field = "categoryId"
+    formatting_fields = ["categoryId"]
     CATEGORY_PARENT_FIELD = "parent_id"
     CATEGORY_NAME_FIELD = "name"
     FORMATTED_FIELD_NAME = "category"
@@ -49,10 +62,10 @@ class CategoryFormatter(Formatter):
 
 
 class ImagesFormatter(Formatter):
-    formatting_field = "images"
+    formatting_fields = ["images"]
     FORMATTED_IMAGES_FIELD = "images"
 
-    def format(self, value: list[Element]) -> dict[str, Any]:
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
         return {
             self.FORMATTED_IMAGES_FIELD: ",".join(
                 picture_element.text for picture_element in value or []
@@ -61,7 +74,7 @@ class ImagesFormatter(Formatter):
 
 
 class NecessaryFieldsFormatter(Formatter):
-    formatting_field = "params"
+    formatting_fields = ["params"]
     FIELDS_MAPPING = {
         "vendor": "Бренд",
         "length": "Длина в упаковке",
@@ -72,9 +85,8 @@ class NecessaryFieldsFormatter(Formatter):
         "name": "Наименование",
         "barcode": "Штрихкод",
     }
-    HTML_FORMATTED_UNESCAPE_FIELDS = ["description"]
 
-    def format(self, value: list[Element]) -> dict[str, Any]:
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
         necessary_data = {}
         for element in value:
             param_name = element.get("name")
@@ -90,14 +102,14 @@ class NecessaryFieldsFormatter(Formatter):
 
 
 class SizeFormatter(Formatter):
-    formatting_field = "params"
+    formatting_fields = ["params"]
     FIELDS_MAPPINGS = {
         "length": "Длина в упаковке",
         "width": "Ширина в упаковке",
         "height": "Высота в упаковке",
     }
 
-    def format(self, value: Any) -> dict[str, Any]:
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
         size_data = {}
         for element in value:
             param_name = element.get("name")
@@ -120,7 +132,7 @@ class SizeFormatter(Formatter):
 
 
 class CharacteristicsFormatter(Formatter):
-    formatting_field = "params"
+    formatting_fields = ["params"]
     FORMATTED_CHARACTERISTICS_FIELD = "characteristics"
     EXCLUDE_CHARACTERISTICS_FIELDS = [
         "Ссылка на сертификат",
@@ -131,7 +143,7 @@ class CharacteristicsFormatter(Formatter):
     ]
     NAME_ATTR_FIELD = "name"
 
-    def format(self, value: list[Element]) -> dict[str, list[str]]:
+    def format(self, value: dict[str, Any] | Any | None = None) -> dict[str, Any]:
         return {
             self.FORMATTED_CHARACTERISTICS_FIELD: ";".join(
                 f"{element.get(self.NAME_ATTR_FIELD)}|{element.text}"

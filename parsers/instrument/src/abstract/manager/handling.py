@@ -30,7 +30,7 @@ class FormatHandler(Handler):
         self.formatters_classes: list[T] = self.formatters_classes or []
 
     def process_formatters(self, data: Any) -> Any:
-        formatted_data = deepcopy(data)
+        formatted_data = {}
         for formatter_class in self.formatters_classes:
             formatter = formatter_class(context=self.context)
             formatter_data = formatter.run(data=data)

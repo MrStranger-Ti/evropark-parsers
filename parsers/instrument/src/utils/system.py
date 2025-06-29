@@ -6,7 +6,7 @@ from typing import Any
 
 def save_json(path: Path, data: Any) -> None:
     with open(path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=4)
+        json.dump(data, file, ensure_ascii=False, indent=4)
 
 
 def get_json(path: Path) -> Any | None:

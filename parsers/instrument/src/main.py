@@ -11,7 +11,7 @@ def main() -> None:
         handlers_classes=[
             handlers.InstrumentXMLParserHandler,
             handlers.InstrumentXMLFormatHandler,
-            handlers.SortProductsHandler,
+            handlers.FilterProductsHandler,
             handlers.ExcelHandler,
         ],
     )
